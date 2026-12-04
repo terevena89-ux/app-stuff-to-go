@@ -30,7 +30,7 @@ import { METEOS, nomMeteo, SEUILS_DEFAUT, rechercherVille, chargerMeteo, evaluer
 
 // ---------- 1. Réglages de base et données ----------
 
-const VERSION = "v1.4.2";
+const VERSION = "v1.4.3";
 const NOM_APPLI = "app-stuff-to-go";   // nom du dossier dans Firestore et des fichiers Excel
 
 // Toutes les données de l'appli tiennent dans un seul objet « etat » :
@@ -145,7 +145,10 @@ let dernierJSON = "";       // pour ne pas tout redessiner si rien n'a changé
 
 // Enregistre l'état. Firestore garde l'écriture en attente si on est hors ligne,
 // et l'envoie tout seul au retour du réseau. La dernière modification gagne.
+let videHorsLigne = false;  // données pas encore reçues (1er lancement sans réseau)
 function sauver() {
+  // Écrire maintenant écraserait mes vraies données au retour du réseau
+  if (videHorsLigne) { afficherToast("Hors ligne : attends le réseau pour modifier", null); return; }
   dernierJSON = enTexte(etat);
   if (MODE_DEMO) {
     try { localStorage.setItem("stuff-demo", dernierJSON); } catch (e) { /* stockage plein ou bloqué */ }
@@ -178,9 +181,12 @@ function demarrerFirebase() {
         // Première utilisation : on crée les données de départ.
         // Seulement si la réponse vient vraiment du serveur, sinon on risquerait
         // d'écraser mes vraies données en étant hors ligne.
-        if (!snap.metadata.fromCache) { etat = etatVide(); sauver(); router(); }
+        if (!snap.metadata.fromCache) { videHorsLigne = false; GardeFiche.horsLigne(false); etat = etatVide(); sauver(); router(); }
+        // Hors ligne et rien en mémoire : appli vide + bandeau (sinon écran blanc), sans rien enregistrer
+        else if (!dernierJSON) { videHorsLigne = true; GardeFiche.horsLigne(true); etat = etatVide(); router(); }
         return;
       }
+      if (videHorsLigne) { videHorsLigne = false; GardeFiche.horsLigne(false); }
       const recu = normaliser(snap.data());
       const json = enTexte(recu);
       if (json === dernierJSON) return; // rien de neuf (souvent : mon propre enregistrement)
@@ -285,9 +291,8 @@ window.addEventListener("hashchange", () => {
   modeRanger = false;
   $("suggestions-ponctuel").innerHTML = "";
   // Les fenêtres se ferment aussi (ex. bouton retour du téléphone)
-  $("fenetre-objet").hidden = true;
-  fenetreObjet = null;
-  $("fenetre-facultatifs").hidden = true;
+  fermerFenetreObjet();
+  if (!$("fenetre-facultatifs").hidden) { $("fenetre-facultatifs").hidden = true; GardeFiche.fermer(jetonFac); }
   $("form-ponctuel").hidden = true;
   $("btn-ajout-ponctuel").classList.remove("ouvert");
   router();
@@ -607,7 +612,16 @@ function ouvrirFenetreObjet(l, o) {
   $("fo-nom").value = fenetreObjet.brouillon.nom;
   afficherFenetreObjet();
   $("fenetre-objet").hidden = false;
+  fenetreObjet.photo = photoObjet();
+  fenetreObjet.jeton = GardeFiche.ouvrir(quitterFenetreObjet);
   if (!o) setTimeout(() => $("fo-nom").focus(), 50);
+}
+const photoObjet = () => GardeFiche.photo($("form-fenetre-objet"), fenetreObjet.brouillon);
+// Retour / fond touché : on demande si quelque chose a changé
+function quitterFenetreObjet() {
+  if (!fenetreObjet) return true;
+  return GardeFiche.quitter(photoObjet() !== fenetreObjet.photo,
+    () => $("form-fenetre-objet").requestSubmit(), fermerFenetreObjet);
 }
 function afficherFenetreObjet() {
   const f = fenetreObjet;
@@ -630,6 +644,7 @@ function afficherFenetreObjet() {
 function fermerFenetreObjet() {
   $("fenetre-objet").hidden = true;
   $("fo-suggestions").innerHTML = "";
+  if (fenetreObjet) GardeFiche.fermer(fenetreObjet.jeton);
   fenetreObjet = null;
 }
 // Suggestions sous le nom : objets de mes autres listes (pas ceux déjà dans celle-ci)
@@ -988,12 +1003,14 @@ $("btn-tout-decocher").addEventListener("click", () => {
 // Tout est décoché au départ (sauf ce que j'ai déjà pris pour cette sortie).
 // Ce que je coche rejoint la checklist d'aujourd'hui, dans son contenant habituel.
 let facChoisis = [];
+let jetonFac = null;
 function ouvrirFacultatifs() {
   const cands = candidatsFacultatifs();
   if (!cands.length) return;
   facChoisis = etat.ponctuel.facultatifs.filter(k => cands.some(c => c.cle === k));
   afficherFacultatifs();
   $("fenetre-facultatifs").hidden = false;
+  jetonFac = GardeFiche.ouvrir(() => { fermerFacultatifs(false); return true; });
 }
 function afficherFacultatifs() {
   const cands = candidatsFacultatifs();
@@ -1012,6 +1029,7 @@ function fermerFacultatifs(valider) {
     if (facChoisis.length) ajoute();
   }
   $("fenetre-facultatifs").hidden = true;
+  GardeFiche.fermer(jetonFac);
   sauver();
   router();
 }
@@ -1027,11 +1045,11 @@ $("liste-facultatifs").addEventListener("click", e => {
 $("btn-fac-valider").addEventListener("click", () => fermerFacultatifs(true));
 $("btn-fac-aucun").addEventListener("click", () => { facChoisis = []; fermerFacultatifs(true); });
 $("btn-facultatifs").addEventListener("click", ouvrirFacultatifs);
-// Toucher le fond sombre autour d'une fenêtre la ferme (sans rien changer)
+// Toucher le fond sombre autour d'une fenêtre la ferme (et demande si l'objet a été modifié)
 document.querySelectorAll(".fenetre").forEach(f => f.addEventListener("click", e => {
   if (e.target !== f) return;
   if (f.id === "fenetre-facultatifs") fermerFacultatifs(false);
-  else fermerFenetreObjet();
+  else quitterFenetreObjet();
 }));
 
 // --- Ajouter un objet pendant la préparation ---
