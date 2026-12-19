@@ -30,7 +30,7 @@ import { METEOS, nomMeteo, SEUILS_DEFAUT, rechercherVille, chargerMeteo, evaluer
 
 // ---------- 1. Réglages de base et données ----------
 
-const VERSION = "v1.4.3";
+const VERSION = "v1.4.4";
 const NOM_APPLI = "app-stuff-to-go";   // nom du dossier dans Firestore et des fichiers Excel
 
 // Toutes les données de l'appli tiennent dans un seul objet « etat » :
@@ -146,6 +146,7 @@ let dernierJSON = "";       // pour ne pas tout redessiner si rien n'a changé
 // Enregistre l'état. Firestore garde l'écriture en attente si on est hors ligne,
 // et l'envoie tout seul au retour du réseau. La dernière modification gagne.
 let videHorsLigne = false;  // données pas encore reçues (1er lancement sans réseau)
+let texteCompte = "";       // Réglages › Compte
 function sauver() {
   // Écrire maintenant écraserait mes vraies données au retour du réseau
   if (videHorsLigne) { afficherToast("Hors ligne : attends le réseau pour modifier", null); return; }
@@ -172,7 +173,7 @@ function demarrerFirebase() {
 
   onAuthStateChanged(auth, user => {
     if (!user) { montrer("connexion"); return; }
-    $("compte-info").textContent = `Connecté : ${user.displayName || user.email}`;
+    texteCompte = `Connecté : ${user.displayName || user.email}`;
     // Mes données : users/{mon uid}/app-stuff-to-go/donnees
     refDoc = doc(db, "users", user.uid, NOM_APPLI, "donnees");
     onSnapshot(refDoc, { includeMetadataChanges: true }, snap => {
@@ -202,7 +203,7 @@ function demarrerFirebase() {
 function demarrerDemo() {
   try { etat = normaliser(JSON.parse(localStorage.getItem("stuff-demo")) || etatVide()); }
   catch (e) { etat = etatVide(); }
-  $("compte-info").textContent = "Mode démo : données gardées sur cet appareil seulement.";
+  texteCompte = "Mode démo : données gardées sur cet appareil seulement.";
   majSynchro(null);
   router();
   majMeteo();
@@ -295,8 +296,19 @@ window.addEventListener("hashchange", () => {
   if (!$("fenetre-facultatifs").hidden) { $("fenetre-facultatifs").hidden = true; GardeFiche.fermer(jetonFac); }
   $("form-ponctuel").hidden = true;
   $("btn-ajout-ponctuel").classList.remove("ouvert");
+  const quitteCheck = ecranActuel === "checklist" && location.hash !== "#prep";
   router();
+  if (quitteCheck) finDeCheck();
 });
+// Réglage « Fin de check » : en quittant un check où tout est pris
+function finDeCheck() {
+  const mode = lireReglage("finCheck");
+  const objets = fusionner();
+  if (mode === "main" || !objets.length || !objets.every(o => etat.coches.includes(o.cle))) return;
+  const remettre = () => { etat.coches = []; etat.ponctuel = ponctuelVide(); };
+  if (mode === "auto") supprimerAvecAnnulation("Check terminé : tout décoché", remettre);
+  else afficherToast("Check terminé. Tout décocher ?", () => { remettre(); sauver(); router(); toutDecoche(); }, "Décocher");
+}
 
 // ---------- 4. Affichage ----------
 
@@ -529,12 +541,14 @@ function afficherChecklist() {
   // Chaque contenant est rangé dans sa « boîte » (bandeau + objets) : selon l'affichage,
   // la boîte est invisible (liste continue) ou devient un cadre séparé
   // Contenant dont tout est coché : classe « fini » (bandeau pâli, cadre grisé)
+  // Réglage « Cacher les cochés » (mode normal) : un contenant tout coché disparaît aussi
+  const cacher = !modeRanger && lireReglage("cacherCoches");
   // Classe d'animation de la ligne qui vient de changer (cochée, décochée, ajoutée)
   const anim = o => animLigne && animLigne.cle === o.cle ? "vient-" + animLigne.type : "";
-  $("checklist").innerHTML = grouperParContenant(objets).map(g =>
+  $("checklist").innerHTML = grouperParContenant(objets).map(g => cacher && g.objets.every(estPris) ? "" :
     `<div class="boite ${!modeRanger && g.objets.every(estPris) ? "fini" : ""}">` +
     bandeau(g, `${g.objets.filter(estPris).length}/${g.objets.length}`, g.id === boiteVientFinie) +
-    g.objets.map(o => modeRanger
+    g.objets.filter(o => !cacher || !estPris(o)).map(o => modeRanger
       // Mode modifier : poignée pour glisser, étiquette « Cette fois », croix pour retirer.
       // Pas de case (on ne coche pas par erreur en modifiant).
       ? `<div class="objet objet-ranger ${anim(o)}" data-cle="${echapper(o.cle)}">${poignee()}${icone(o.icone)}${nomEtQte(o)}
@@ -717,16 +731,12 @@ $("form-fenetre-objet").addEventListener("submit", e => {
 
 // --- Écran 4 : réglages ---
 function afficherReglages() {
-  $("version").textContent = VERSION;
-  // Interrupteurs vibration / son (la ligne vibration est cachée si l'appareil ne sait pas vibrer, ex. PC)
-  $("ligne-vibration").hidden = !peutVibrer;
-  document.querySelectorAll("[data-feeling]").forEach(b => b.setAttribute("aria-pressed", lireReglage(b.dataset.feeling)));
-  majBoutonsAffichage();
   // Météo : ville et seuils (synchronisés entre téléphone et PC)
   const v = etat.meteo.ville;
   $("ville-actuelle").textContent = v ? v.nom + (v.detail ? " (" + v.detail + ")" : "") : "aucune";
   ["pluie", "froid", "chaud", "vent"].forEach(k => { if (document.activeElement !== $("seuil-" + k)) $("seuil-" + k).value = etat.meteo.seuils[k]; });
-  $("nb-contenants").textContent = String(contenants().length).padStart(2, "0");
+  // Pas de redessin pendant une saisie dans Réglages : la case perdrait le clavier
+  if (!$("reglages-communs").contains(document.activeElement)) dessinerReglages();
   $("liste-sacs").innerHTML = contenants().map((c, i) => {
     const ouvert = grilleOuverte === "sac:" + c.id;
     const estPoches = c.id === "poches";
@@ -753,8 +763,9 @@ function afficherReglages() {
 // Message en bas de l'écran pendant 5 secondes, avec un bouton « Annuler » optionnel
 let minuteurToast = null;
 let actionAnnuler = null;
-function afficherToast(texte, annuler) {
+function afficherToast(texte, annuler, libelle = "Annuler") {
   $("toast-texte").textContent = texte;
+  $("toast-annuler").textContent = libelle;
   $("toast-annuler").hidden = !annuler;
   actionAnnuler = annuler;
   $("toast").hidden = false;
@@ -785,22 +796,68 @@ document.querySelectorAll("[data-aller]").forEach(b => b.addEventListener("click
 }));
 
 $("btn-connexion").addEventListener("click", seConnecter);
-// Interrupteurs « Ressenti » : on bascule, puis on fait un essai pour qu'on sente/entende le résultat
-$("reglages-feeling").addEventListener("click", e => {
-  const b = e.target.closest("[data-feeling]");
-  if (!b) return;
-  const nom = b.dataset.feeling;
-  changerReglage(nom, !lireReglage(nom));
-  b.setAttribute("aria-pressed", lireReglage(nom));
-  aCoche(true);
+// Réglages : écran dessiné par reglages-communs.js (même ordre et mêmes lignes dans toutes les applis).
+// Le look reste celui de Stuff to go : on lui donne nos classes.
+const ic = nom => `<svg class="ic"><use href="${PLANCHE}${nom}"></use></svg>`;
+const ICONES_REGLAGES = { theme: "palette", notes: "notebook", exporter: "download", importer: "upload",
+  deconnexion: "logout", nouveautes: "news", reinit: "refresh", chevron: null };
+ReglagesCommuns.init({
+  appli: NOM_APPLI, nom: "Stuff to go", version: VERSION, noteAppareil: "CET APPAREIL",
+  classes: { titre: "section", ligne: "ligne-choix", nom: "nom", valeur: "valeur", segments: "segments",
+    inter: "interrupteur", bascule: "bascule", boutons: "boutons", bouton: "btn",
+    panneau: "panneau-plein", tete: "barre coul-gris", teteTitre: "titre", retour: "btn-icone" },
+  icone: nom => {
+    if (nom === "chevron") return `<svg class="ic fleche-droite"><use href="${PLANCHE}arrow-right"></use></svg>`;
+    const n = nom in ICONES_REGLAGES ? ICONES_REGLAGES[nom] : nom;
+    return n ? ic(n) : "";
+  },
+  theme: { lire: () => lireReglage("theme"), changer: v => { changerReglage("theme", v); window.appliquerTheme(v); } },
+  notes: () => NotesIdees.ouvrir(etat.idees, texte => { etat.idees = texte; sauver(); }),
+  excel: { exporter: exporterExcel, importer: () => $("fichier-import").click() },
+  compte: {
+    info: () => texteCompte,
+    synchro: $("bloc-synchro"),
+    deconnecter: MODE_DEMO ? null : () => {
+      if (confirm("Se déconnecter ? Tes données restent en sécurité dans ton compte.")) signOut(auth).then(() => location.reload());
+    }
+  },
+  reinit: { cles: ["stuff-feeling"] },
+  pret: () => MODE_DEMO || !!refDoc,
+  apres: () => majSynchro()
 });
 
-// Choix de l'affichage de « Check en cours » (liste / cadres / 2 colonnes) :
-// mêmes boutons dans Réglages et dans Check en cours (mode modifier)
+// Interrupteurs vibration / son : on fait un essai pour qu'on sente/entende le résultat
+const interFeeling = (nom, titre, icone) => ({ nom: titre, icone, interrupteur: true,
+  lire: () => lireReglage(nom), changer: v => { changerReglage(nom, v); aCoche(true); } });
+
+function dessinerReglages() {
+  ReglagesCommuns.dessiner($("reglages-communs"), {
+    avant: [
+      { titre: "Contenants", lignes: [
+        { nom: "Mes contenants", icone: "backpack", valeur: String(contenants().length), ouvrir: () => aller("contenants") }
+      ] },
+      { titre: "Météo", note: "AUTO", lignes: [{ element: $("bloc-meteo") }] },
+      { titre: "Check en cours", lignes: [
+        { nom: "Affichage", choix: [["liste", "Liste"], ["cadres", "Cadres"], ["colonnes", "2 col."]],
+          lire: () => lireReglage("affichage"), changer: v => changerReglage("affichage", v) },
+        { nom: "Cacher les cochés", interrupteur: true, lire: () => lireReglage("cacherCoches"), changer: v => changerReglage("cacherCoches", v) },
+        // Quand tout est prêt et qu'on quitte le check : rien (bouton Tout décocher), demander, ou tout décocher seul
+        { nom: "Fin de check", choix: [["main", "Manuel"], ["demander", "Demander"], ["auto", "Auto"]],
+          lire: () => lireReglage("finCheck"), changer: v => changerReglage("finCheck", v) }
+      ] }
+    ],
+    affichage: [
+      { nom: "Animations", choix: [["completes", "Complètes"], ["simples", "Simples"]],
+        lire: () => lireReglage("animations"), changer: v => { changerReglage("animations", v); appliquerAnimations(); } },
+      peutVibrer ? interFeeling("vibration", "Vibration", "device-mobile-vibration") : null,
+      interFeeling("son", "Son", "volume")
+    ]
+  });
+}
+
+// Choix de l'affichage de « Check en cours » : boutons de la barre du mode modifier
 function majBoutonsAffichage() {
   document.querySelectorAll("[data-affichage]").forEach(b => b.setAttribute("aria-pressed", b.dataset.affichage === lireReglage("affichage")));
-  document.querySelectorAll("[data-theme-choix]").forEach(b => b.setAttribute("aria-pressed", b.dataset.themeChoix === lireReglage("theme")));
-  document.querySelectorAll("[data-anim-choix]").forEach(b => b.setAttribute("aria-pressed", b.dataset.animChoix === lireReglage("animations")));
 }
 document.addEventListener("click", e => {
   const b = e.target.closest("[data-affichage]");
@@ -808,29 +865,9 @@ document.addEventListener("click", e => {
   changerReglage("affichage", b.dataset.affichage);
   router(); // réaffiche l'écran en cours avec le nouvel affichage
 });
-// Choix des animations (complètes / simples). L'attribut data-anim sur la page sert au CSS.
+// Animations complètes / simples : l'attribut data-anim sur la page sert au CSS
 function appliquerAnimations() { document.documentElement.dataset.anim = lireReglage("animations"); }
 appliquerAnimations();
-$("choix-animations").addEventListener("click", e => {
-  const b = e.target.closest("[data-anim-choix]");
-  if (!b) return;
-  changerReglage("animations", b.dataset.animChoix);
-  appliquerAnimations();
-  majBoutonsAffichage();
-});
-// Choix du thème (auto / clair / sombre) : appliqué tout de suite par le script d'index.html
-$("choix-theme").addEventListener("click", e => {
-  const b = e.target.closest("[data-theme-choix]");
-  if (!b) return;
-  changerReglage("theme", b.dataset.themeChoix);
-  window.appliquerTheme(b.dataset.themeChoix);
-  majBoutonsAffichage();
-});
-
-$("btn-deconnexion").addEventListener("click", () => {
-  if (MODE_DEMO) return;
-  if (confirm("Se déconnecter ? Tes données restent en sécurité dans ton compte.")) signOut(auth).then(() => location.reload());
-});
 
 // --- Choix d'icône (valable sur tous les écrans) ---
 document.addEventListener("click", e => {
@@ -1417,7 +1454,8 @@ rendreTriable($("liste-sacs"), ".contenant", () => {
 // chaque liste) et feuille « Sacs » (contenants, couleur, icône).
 // Colonne « Icône » vide = icône devinée automatiquement d'après le nom.
 
-$("btn-export").addEventListener("click", async () => {
+// Appelé par Réglages › Données (et le rappel de sauvegarde) : true si le fichier est parti
+async function exporterExcel() {
   try {
     const ExcelJS = await chargerExcelJS();
     const classeur = new ExcelJS.Workbook();
@@ -1455,12 +1493,13 @@ $("btn-export").addEventListener("click", async () => {
       { header: "Icône", key: "icone", width: 16 }
     ], contenants().map((c, i) => ({ ordre: i, sac: c.nom, couleur: c.couleur, icone: c.icone || "" })));
     await telechargerClasseur(classeur, NOM_APPLI);
+    return true;
   } catch (err) {
     afficherToast("Export impossible : " + err.message, null);
+    return false;
   }
-});
+}
 
-$("btn-import").addEventListener("click", () => $("fichier-import").click());
 $("fichier-import").addEventListener("change", async e => {
   const fichier = e.target.files[0];
   e.target.value = ""; // pour pouvoir réimporter le même fichier plus tard
@@ -1562,13 +1601,7 @@ if ("serviceWorker" in navigator && location.protocol === "https:") {
   });
 }
 
-$("version").textContent = VERSION;
 // En revenant sur l'appli (elle reste souvent ouverte en arrière-plan), on rafraîchit la météo
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") majMeteo(); });
 if (MODE_DEMO) demarrerDemo(); else demarrerFirebase();
 
-// Réglages › Notes : bloc-notes libre pour mes idées d'amélioration (module notes-idees.js).
-// Enregistré avec le reste des données, donc synchronisé entre le téléphone et le PC.
-$("ouvrir-notes").addEventListener("click", () => {
-  NotesIdees.ouvrir(etat.idees, texte => { etat.idees = texte; sauver(); });
-});

@@ -136,83 +136,37 @@
     <h1 class="titre">Réglages</h1>
   </header>
 
-  <h2 class="section"><span>Contenants</span><span id="nb-contenants"></span></h2>
-  <!-- Les contenants ont leur propre écran (#contenants), pour garder Réglages compact -->
-  <button class="ligne-ajout" data-aller="contenants"><svg class="ic"><use href="icones/tabler.svg#backpack"></use></svg>Voir mes contenants<svg class="ic fleche-droite"><use href="icones/tabler.svg#arrow-right"></use></svg></button>
+  <!-- Rempli par reglages-communs.js : sections de l'appli puis Affichage › Données › Compte › À propos -->
+  <div id="reglages-communs"></div>
 
-  <h2 class="section"><span>Idées</span></h2>
-  <button class="ligne-ajout" id="ouvrir-notes"><svg class="ic"><use href="icones/tabler.svg#notebook"></use></svg>Notes<svg class="ic fleche-droite"><use href="icones/tabler.svg#arrow-right"></use></svg></button>
-
-  <h2 class="section"><span>Météo</span><span>AUTO</span></h2>
-  <!-- Ville utilisée pour la météo du jour (on n'utilise jamais le GPS) -->
-  <div class="ligne-choix">
-    <span class="nom">Ville</span>
-    <span id="ville-actuelle" class="valeur"></span>
-  </div>
-  <form id="form-ville" class="form-ligne" autocomplete="off">
-    <input id="ville-nom" placeholder="Chercher une ville (ex. Lyon)" required>
-    <button class="btn-principal coul-turquoise" aria-label="Chercher"><svg class="ic"><use href="icones/tabler.svg#search"></use></svg></button>
-  </form>
-  <div id="villes-trouvees"></div>
-  <!-- Seuils : à partir de quand la météo auto coche Pluie / Froid / Chaud / Vent -->
-  <div class="seuils">
-    <label>Pluie si risque ≥ <input type="number" id="seuil-pluie" min="0" max="100" step="5"> %</label>
-    <label>Froid si mini ≤ <input type="number" id="seuil-froid" min="-30" max="30"> °</label>
-    <label>Chaud si maxi ≥ <input type="number" id="seuil-chaud" min="10" max="45"> °</label>
-    <label>Vent si rafales ≥ <input type="number" id="seuil-vent" min="10" max="150" step="5"> km/h</label>
-  </div>
-
-  <h2 class="section"><span>Ressenti</span><span>CET APPAREIL</span></h2>
-  <!-- Thème : suivre le téléphone (auto) ou forcer clair / sombre -->
-  <div class="ligne-choix">
-    <span class="nom">Thème</span>
-    <div id="choix-theme" class="segments">
-      <button data-theme-choix="auto">Auto</button>
-      <button data-theme-choix="clair">Clair</button>
-      <button data-theme-choix="sombre">Sombre</button>
+  <!-- Blocs de l'appli rangés par le module dans leurs sections -->
+  <div hidden>
+    <div id="bloc-meteo">
+      <!-- Ville utilisée pour la météo du jour (jamais de GPS) -->
+      <div class="ligne-choix">
+        <span class="nom">Ville</span>
+        <span id="ville-actuelle" class="valeur"></span>
+      </div>
+      <form id="form-ville" class="form-ligne" autocomplete="off">
+        <input id="ville-nom" placeholder="Chercher une ville (ex. Lyon)" required>
+        <button class="btn-principal coul-turquoise" aria-label="Chercher"><svg class="ic"><use href="icones/tabler.svg#search"></use></svg></button>
+      </form>
+      <div id="villes-trouvees"></div>
+      <!-- Seuils : à partir de quand la météo auto coche Pluie / Froid / Chaud / Vent -->
+      <div class="seuils">
+        <label>Pluie si risque ≥ <input type="number" id="seuil-pluie" min="0" max="100" step="5"> %</label>
+        <label>Froid si mini ≤ <input type="number" id="seuil-froid" min="-30" max="30"> °</label>
+        <label>Chaud si maxi ≥ <input type="number" id="seuil-chaud" min="10" max="45"> °</label>
+        <label>Vent si rafales ≥ <input type="number" id="seuil-vent" min="10" max="150" step="5"> km/h</label>
+      </div>
     </div>
-  </div>
-  <!-- Affichage de l'écran « Check en cours » : 3 choix -->
-  <div class="ligne-choix">
-    <span class="nom">Check en cours</span>
-    <div id="choix-affichage" class="segments">
-      <button data-affichage="liste">Liste</button>
-      <button data-affichage="cadres">Cadres</button>
-      <button data-affichage="colonnes">2 col.</button>
+    <!-- Indicateur de synchro (rempli par majSynchro dans app.js) -->
+    <div id="bloc-synchro" class="ligne-choix">
+      <span class="nom">Synchro</span>
+      <span class="synchro valeur"><svg class="ic"><use href="icones/tabler.svg#cloud-check"></use></svg><span class="synchro-texte"></span></span>
     </div>
-  </div>
-  <!-- Animations : complètes (v1.3.2) ou simples (celles d'avant) -->
-  <div class="ligne-choix">
-    <span class="nom">Animations</span>
-    <div id="choix-animations" class="segments">
-      <button data-anim-choix="completes">Complètes</button>
-      <button data-anim-choix="simples">Simples</button>
-    </div>
-  </div>
-  <div id="reglages-feeling">
-    <button class="interrupteur" data-feeling="vibration" id="ligne-vibration"><svg class="ic"><use href="icones/tabler.svg#device-mobile-vibration"></use></svg><span class="nom">Vibration</span><span class="bascule"></span></button>
-    <button class="interrupteur" data-feeling="son"><svg class="ic"><use href="icones/tabler.svg#volume"></use></svg><span class="nom">Son</span><span class="bascule"></span></button>
-  </div>
-
-  <h2 class="section"><span>Sauvegarde Excel</span></h2>
-  <div class="boutons">
-    <button id="btn-export" class="btn"><svg class="ic"><use href="icones/tabler.svg#download"></use></svg>Exporter</button>
-    <button id="btn-import" class="btn"><svg class="ic"><use href="icones/tabler.svg#upload"></use></svg>Importer</button>
     <input id="fichier-import" type="file" accept=".xlsx" hidden>
   </div>
-
-  <h2 class="section"><span>Compte</span></h2>
-  <p id="compte-info" class="aide"></p>
-  <!-- Indicateur de synchro (rempli par majSynchro dans app.js) : rangé ici, pas en haut des écrans -->
-  <div class="ligne-choix">
-    <span class="nom">Synchro</span>
-    <span class="synchro valeur"><svg class="ic"><use href="icones/tabler.svg#cloud-check"></use></svg><span class="synchro-texte"></span></span>
-  </div>
-  <div class="boutons">
-    <button id="btn-deconnexion" class="btn"><svg class="ic"><use href="icones/tabler.svg#logout"></use></svg>Se déconnecter</button>
-  </div>
-
-  <p class="version">Stuff to go · <span id="version"></span></p>
 </section>
 
 <!-- ============ ÉCRAN 5 : MES CONTENANTS (ouvert depuis Réglages) ============ -->
@@ -284,6 +238,7 @@
 <script src="champs-mobile.js" defer></script>
 <script src="garde-fiche.js" defer></script>
 <script src="notes-idees.js" defer></script>
+<script src="reglages-communs.js" defer></script>
 <script type="module" src="app.js"></script>
 </body>
 </html>

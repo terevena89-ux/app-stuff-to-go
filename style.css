@@ -81,7 +81,7 @@ html, body {
 .mono { font-family: var(--mono); font-weight: 700; }
 
 /* Fond « papier quadrillé » autour de l'écran (carreaux de 12 px, traits très fins) */
-body {
+body, .rc-ecran {
   background-color: var(--fond);
   background-image:
     linear-gradient(var(--quadrillage) 1px, transparent 1px),
@@ -92,7 +92,7 @@ body {
 
 /* Chaque écran : une carte posée sur le papier (cadre épais + ombre décalée),
    avec une petite marge tout autour. Centrée sur PC. */
-.ecran {
+.ecran, .panneau-plein {
   --marge: 8px;
   width: calc(100% - 2 * var(--marge) - var(--ombre));
   max-width: 520px;
@@ -633,4 +633,4 @@ input[type=number] { -moz-appearance: textfield; }
 
 /* Petit panneau des listes déroulantes sur téléphone (module champs-mobile.js) :
    il reprend les couleurs de l'appli, et suit donc le thème clair / sombre. */
-.pm-voile, .ni-ecran { --pm-fond: var(--carte); --pm-texte: var(--encre); --pm-discret: var(--discret); --pm-trait: var(--fin); --pm-accent: var(--encre); --pm-champ: var(--fond); --pm-police: var(--texte); }
+.pm-voile, .ni-ecran, .rc-zone, .rc-ecran, .rc-bulle { --pm-fond: var(--carte); --pm-texte: var(--encre); --pm-discret: var(--discret); --pm-trait: var(--fin); --pm-accent: var(--encre); --pm-champ: var(--fond); --pm-police: var(--texte); --rc-danger: var(--danger); }

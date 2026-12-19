@@ -1,5 +1,12 @@
 # Journal des nouveautés — Stuff to go
 
+## v1.4.4 — 2026-12-18
+- Réglages remis dans l’ordre commun à toutes mes applis : Contenants, Météo, Check en cours, puis Affichage › Données › Compte › À propos.
+- Thème : ligne « Thème › » qui ouvre son propre écran (Auto / Clair / Sombre).
+- Check en cours : « Cacher les cochés » (les affaires prises disparaissent) et « Fin de check » (Manuel / Demander / Auto : tout décocher en quittant un check terminé).
+- Données : rappel de sauvegarde Excel (Jamais / 2 sem. / 1 mois), avec la date de la dernière sauvegarde.
+- À propos : version, Nouveautés (ce journal, lisible dans l’appli), Réinitialiser cet appareil (thème, son… sans toucher aux données).
+
 ## v1.4.3 — 2026-12-04
 - Sans réseau : l’appli ne reste plus sur un écran blanc ou un chargement sans fin (copie de secours au bout de 3 s si le réseau est faible ; Firebase gardé d’une version à l’autre ; tout premier lancement hors ligne : appli vide + bandeau « Hors ligne »).
 - Quitter une fiche modifiée (retour, croix, toucher à côté) demande « Enregistrer / Ne pas enregistrer / Continuer à modifier ».

@@ -8,7 +8,7 @@
 const CLE = "stuff-feeling";
 
 // Par défaut : vibration activée, son coupé, checklist en cadres séparés par contenant, thème auto
-let reglages = { vibration: true, son: false, affichage: "cadres", theme: "auto", animations: "completes" };
+let reglages = { vibration: true, son: false, affichage: "cadres", theme: "auto", animations: "completes", cacherCoches: false, finCheck: "main" };
 try { Object.assign(reglages, JSON.parse(localStorage.getItem(CLE)) || {}); } catch (e) { /* rien : on garde les valeurs par défaut */ }
 
 export function lireReglage(nom) { return reglages[nom]; }
