@@ -30,7 +30,7 @@ import { METEOS, nomMeteo, SEUILS_DEFAUT, rechercherVille, chargerMeteo, evaluer
 
 // ---------- 1. Réglages de base et données ----------
 
-const VERSION = "v1.4.4";
+const VERSION = "v1.4.5";
 const NOM_APPLI = "app-stuff-to-go";   // nom du dossier dans Firestore et des fichiers Excel
 
 // Toutes les données de l'appli tiennent dans un seul objet « etat » :
@@ -147,7 +147,9 @@ let dernierJSON = "";       // pour ne pas tout redessiner si rien n'a changé
 // et l'envoie tout seul au retour du réseau. La dernière modification gagne.
 let videHorsLigne = false;  // données pas encore reçues (1er lancement sans réseau)
 let texteCompte = "";       // Réglages › Compte
+let charge = false;         // true dès la 1re réponse de Firestore : avant, etat est vide et l'écrire remplacerait tout
 function sauver() {
+  if (!charge && !MODE_DEMO) { afficherToast("Chargement : réessaie dans un instant", null); return; }
   // Écrire maintenant écraserait mes vraies données au retour du réseau
   if (videHorsLigne) { afficherToast("Hors ligne : attends le réseau pour modifier", null); return; }
   dernierJSON = enTexte(etat);
@@ -178,6 +180,7 @@ function demarrerFirebase() {
     refDoc = doc(db, "users", user.uid, NOM_APPLI, "donnees");
     onSnapshot(refDoc, { includeMetadataChanges: true }, snap => {
       majSynchro(snap.metadata);
+      charge = true;
       if (!snap.exists()) {
         // Première utilisation : on crée les données de départ.
         // Seulement si la réponse vient vraiment du serveur, sinon on risquerait
@@ -272,7 +275,7 @@ function montrer(nom) {
 }
 
 function router() {
-  if (!MODE_DEMO && !refDoc) return; // pas encore connecté
+  if (!MODE_DEMO && !charge) return; // pas encore connecté, ou données pas encore arrivées
   majBoutonsRanger();
   const h = location.hash.slice(1);
   if (h === "prep") { afficherChecklist(); montrer("checklist"); }
@@ -812,7 +815,8 @@ ReglagesCommuns.init({
     return n ? ic(n) : "";
   },
   theme: { lire: () => lireReglage("theme"), changer: v => { changerReglage("theme", v); window.appliquerTheme(v); } },
-  notes: () => NotesIdees.ouvrir(etat.idees, texte => { etat.idees = texte; sauver(); }),
+  // pas ouvert à vide hors ligne : la suite de la frappe remplacerait les vraies notes au retour du réseau
+  notes: () => { if (videHorsLigne) sauver(); else NotesIdees.ouvrir(etat.idees, texte => { etat.idees = texte; sauver(); }); },
   excel: { exporter: exporterExcel, importer: () => $("fichier-import").click() },
   compte: {
     info: () => texteCompte,

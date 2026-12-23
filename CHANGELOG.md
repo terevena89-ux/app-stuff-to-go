@@ -1,5 +1,8 @@
 # Journal des nouveautés — Stuff to go
 
+## v1.4.5 — 2026-12-23
+- Par sécurité : rien ne s’enregistre tant que les données ne sont pas arrivées, pour ne jamais les remplacer par une appli vide.
+
 ## v1.4.4 — 2026-12-18
 - Réglages remis dans l’ordre commun à toutes mes applis : Contenants, Météo, Check en cours, puis Affichage › Données › Compte › À propos.
 - Thème : ligne « Thème › » qui ouvre son propre écran (Auto / Clair / Sombre).
