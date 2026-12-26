@@ -1,5 +1,8 @@
 # Journal des nouveautés — Stuff to go
 
+## v1.4.6 — 2026-12-26
+- Corrigé : l’appli ne s’ouvrait plus sans réseau après la mise à jour d’une autre appli. Chacune ne supprime plus que ses propres anciennes copies.
+
 ## v1.4.5 — 2026-12-23
 - Par sécurité : rien ne s’enregistre tant que les données ne sont pas arrivées, pour ne jamais les remplacer par une appli vide.
 

@@ -30,7 +30,7 @@ import { METEOS, nomMeteo, SEUILS_DEFAUT, rechercherVille, chargerMeteo, evaluer
 
 // ---------- 1. Réglages de base et données ----------
 
-const VERSION = "v1.4.5";
+const VERSION = "v1.4.6";
 const NOM_APPLI = "app-stuff-to-go";   // nom du dossier dans Firestore et des fichiers Excel
 
 // Toutes les données de l'appli tiennent dans un seul objet « etat » :
